@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVG Viewer</title>
+  <style>
+    :root {
+      --bg-body: #e8edf2;
+      --panel-bg: rgba(255, 255, 255, 0.85);
+      --panel-border: #bdd1e6;
+      --title-color: #1e4b6e;
+      --badge-bg: #d0e2f0;
+      --badge-color: #2c6182;
+      --cat-btn-bg: #d9e8f4;
+      --cat-btn-border: #adc7e0;
+      --cat-btn-color: #1a4059;
+      --cat-btn-hover-bg: #c2d8ed;
+      --input-border: #b3cce2;
+      --input-focus-border: #4f7fa3;
+      --go-btn-bg: #4f7f9e;
+      --go-btn-hover-bg: #3a6b8c;
+      --tool-btn-bg: #cddef0;
+      --tool-btn-border: #a3bed8;
+      --tool-btn-color: #1a4765;
+      --text-color: #173e58;
+      --corner-text-color: #3a6a8e;
+      --fps-bg: rgba(255, 255, 255, 0.6);
+    }
+
+    [data-theme="dark"] {
+      --bg-body: #0a0f14;
+      --panel-bg: rgba(13, 27, 42, 0.9);
+      --panel-border: #1e3a5a;
+      --title-color: #a0c4e8;
+      --badge-bg: #1a3a5c;
+      --badge-color: #b0d0f0;
+      --cat-btn-bg: #1e3a5a;
+      --cat-btn-border: #2a5a8a;
+      --cat-btn-color: #c0d8f0;
+      --cat-btn-hover-bg: #2a5a8a;
+      --input-border: #2a5a8a;
+      --input-focus-border: #5a9ac0;
+      --go-btn-bg: #2a6a9e;
+      --go-btn-hover-bg: #1a4a7a;
+      --tool-btn-bg: #1e3a5a;
+      --tool-btn-border: #2a5a8a;
+      --tool-btn-color: #c0d8f0;
+      --text-color: #c0d8f0;
+      --corner-text-color: #7a9ab0;
+      --fps-bg: rgba(0, 0, 0, 0.5);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; }
+
+    html, body {
+      touch-action: manipulation;
+    }
+
+    body {
+      background: var(--bg-body);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      position: relative;
+    }
+
+    button, a, input, select, textarea {
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    textarea { cursor: text; }
+
+    .corner-tl { 
+      position: fixed; 
+      top: 12px; 
+      left: 12px; 
+      font-size: 11px; 
+      color: var(--corner-text-color); 
+      opacity: 0.8; 
+      z-index: 3000; 
+      pointer-events: none; 
+    }
+    
+    .corner-br { 
+      position: fixed; 
+      bottom: 12px; 
+      right: 12px; 
+      font-size: 11px; 
+      color: var(--corner-text-color); 
+      opacity: 0.8; 
+      z-index: 3000; 
+      pointer-events: none; 
+    }
+
+    .theme-toggle {
+      position: fixed; 
+      bottom: 12px; 
+      left: 16px; 
+      font-size: 0.9rem; 
+      background: var(--cat-btn-bg); 
+      border: 1px solid var(--panel-border); 
+      color: var(--corner-text-color); 
+      padding: 5px 14px; 
+      border-radius: 32px; 
+      cursor: pointer; 
+      opacity: 0.85; 
+      transition: 0.2s; 
+      z-index: 3000; 
+      font-weight: 500;
+    }
+    .theme-toggle:hover { 
+      opacity: 1; 
+      background: var(--cat-btn-hover-bg); 
+    }
+
+    .main-panel {
+      width: min(96vw, 1200px);
+      height: min(96vh, 800px);
+      margin: auto;
+      background: var(--panel-bg);
+      border-radius: 20px;
+      box-shadow: 0 12px 24px -8px rgba(30, 65, 90, 0.18);
+      border: 1px solid var(--panel-border);
+      display: flex; 
+      flex-direction: column; 
+      overflow: hidden; 
+      position: relative;
+      padding: 20px;
+    }
+
+    .title-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 15px;
+      margin-bottom: 15px;
+    }
+    
+    .title-section h1 { 
+      font-size: 28px; 
+      font-weight: 550; 
+      color: var(--title-color); 
+      white-space: nowrap; 
+    }
+    
+    .badge { 
+      font-size: 14px; 
+      color: var(--badge-color); 
+      background: var(--badge-bg); 
+      padding: 5px 15px; 
+      border-radius: 20px; 
+      border: 1px solid var(--cat-btn-border); 
+      white-space: nowrap; 
+    }
+
+    .content-area {
+      flex: 1;
+      display: flex;
+      gap: 20px;
+      overflow: hidden;
+    }
+
+    .editor-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preview-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--title-color);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .code-editor {
+      flex: 1;
+      width: 100%;
+      padding: 15px;
+      border: 1px solid var(--input-border);
+      border-radius: 12px;
+      background: var(--panel-bg);
+      font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-color);
+      resize: none;
+      transition: border-color 0.2s;
+    }
+
+    .code-editor:focus {
+      border-color: var(--input-focus-border);
+      box-shadow: 0 0 0 3px rgba(79, 127, 163, 0.2);
+    }
+
+    .button-bar {
+      display: flex;
+      gap: 10px;
+    }
+
+    .action-btn {
+      background: var(--go-btn-bg);
+      border: none;
+      color: white;
+      padding: 10px 24px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .action-btn:hover {
+      background: var(--go-btn-hover-bg);
+    }
+
+    .secondary-btn {
+      background: var(--tool-btn-bg);
+      border: 1px solid var(--tool-btn-border);
+      color: var(--tool-btn-color);
+      padding: 10px 24px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .secondary-btn:hover {
+      background: var(--cat-btn-hover-bg);
+      border-color: #7fa5c5;
+    }
+
+    .preview-container {
+      flex: 1;
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      background: white;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    [data-theme="dark"] .preview-container {
+      background: #1a1a1a;
+      background-image: 
+        linear-gradient(45deg, #222 25%, transparent 25%),
+        linear-gradient(-45deg, #222 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #222 75%),
+        linear-gradient(-45deg, transparent 75%, #222 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    [data-theme="light"] .preview-container {
+      background: white;
+      background-image: 
+        linear-gradient(45deg, #f0f0f0 25%, transparent 25%),
+        linear-gradient(-45deg, #f0f0f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #f0f0f0 75%),
+        linear-gradient(-45deg, transparent 75%, #f0f0f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    .preview-container svg {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+    }
+
+    .preview-placeholder {
+      color: var(--corner-text-color);
+      font-size: 14px;
+      opacity: 0.7;
+    }
+
+    .status-bar {
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: var(--badge-bg);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--badge-color);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4caf50;
+    }
+
+    .status-indicator.error {
+      background: #f44336;
+    }
+
+    @media (max-width: 768px) {
+      .content-area {
+        flex-direction: column;
+      }
+      .main-panel {
+        height: auto;
+        min-height: 96vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="corner-tl">SVG Viewer · 不自由毋宁死</div>
+  <div class="corner-br">Inspired by SwCTools</div>
+  <button class="theme-toggle" id="themeToggle">深色</button>
+
+  <div class="main-panel">
+    <div class="title-section">
+      <h1>SVG Viewer</h1>
+      <span class="badge">矢量图显示器</span>
+    </div>
+
+    <div class="content-area">
+      <div class="editor-section">
+        <div class="section-label">SVG 代码输入</div>
+        <textarea 
+          class="code-editor" 
+          id="svgInput" 
+          placeholder="在此粘贴 SVG 代码...&#10;&#10;示例：&#10;<svg viewBox='0 0 100 100'>&#10;  <circle cx='50' cy='50' r='40' fill='#4f7f9e'/>&#10;</svg>"
+          spellcheck="false"
+        ></textarea>
+        <div class="button-bar">
+          <button class="action-btn" id="renderBtn">渲染</button>
+          <button class="secondary-btn" id="clearBtn">清空</button>
+          <button class="secondary-btn" id="copyBtn">复制</button>
+        </div>
+      </div>
+
+      <div class="preview-section">
+        <div class="section-label">预览区域</div>
+        <div class="preview-container" id="previewContainer">
+          <div class="preview-placeholder">等待 SVG 代码输入...</div>
+        </div>
+        <div class="status-bar">
+          <div class="status-indicator" id="statusIndicator"></div>
+          <span id="statusText">就绪</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const svgInput = document.getElementById('svgInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const renderBtn = document.getElementById('renderBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const statusIndicator = document.getElementById('statusIndicator');
+    const statusText = document.getElementById('statusText');
+    const themeToggle = document.getElementById('themeToggle');
+
+    // 主题切换
+    const currentTheme = localStorage.getItem('svg_viewer_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    themeToggle.textContent = currentTheme === 'light' ? '深色' : '亮色';
+    
+    themeToggle.addEventListener('click', () => {
+      const newTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', newTheme);
+      localStorage.setItem('svg_viewer_theme', newTheme);
+      themeToggle.textContent = newTheme === 'light' ? '深色' : '亮色';
+    });
+
+    // 渲染 SVG
+    function renderSVG() {
+      const svgCode = svgInput.value.trim();
+      
+      if (!svgCode) {
+        previewContainer.innerHTML = '<div class="preview-placeholder">等待 SVG 代码输入...</div>';
+        statusIndicator.className = 'status-indicator';
+        statusText.textContent = '就绪';
+        return;
+      }
+
+      // 基本验证：检查是否包含 <svg> 标签
+      if (!svgCode.includes('<svg') || !svgCode.includes('</svg>')) {
+        previewContainer.innerHTML = '<div class="preview-placeholder" style="color: #f44336;">错误：未找到有效的 SVG 标签</div>';
+        statusIndicator.className = 'status-indicator error';
+        statusText.textContent = 'SVG 格式错误';
+        return;
+      }
+
+      try {
+        // 创建临时容器解析 SVG
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = svgCode;
+        const svgElement = tempDiv.querySelector('svg');
+        
+        if (!svgElement) {
+          throw new Error('无法解析 SVG');
+        }
+
+        // 确保 SVG 有 viewBox
+        if (!svgElement.getAttribute('viewBox')) {
+          const width = svgElement.getAttribute('width') || '100';
+          const height = svgElement.getAttribute('height') || '100';
+          svgElement.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        }
+
+        // 设置最大尺寸
+        svgElement.style.maxWidth = '100%';
+        svgElement.style.maxHeight = '100%';
+
+        previewContainer.innerHTML = '';
+        previewContainer.appendChild(svgElement);
+        
+        statusIndicator.className = 'status-indicator';
+        statusText.textContent = `渲染成功 · ${svgElement.childElementCount} 个元素`;
+      } catch (error) {
+        previewContainer.innerHTML = `<div class="preview-placeholder" style="color: #f44336;">渲染失败：${error.message}</div>`;
+        statusIndicator.className = 'status-indicator error';
+        statusText.textContent = '渲染失败';
+      }
+    }
+
+    // 实时预览（防抖）
+    let debounceTimer;
+    svgInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(renderSVG, 500);
+    });
+
+    renderBtn.addEventListener('click', renderSVG);
+
+    clearBtn.addEventListener('click', () => {
+      svgInput.value = '';
+      renderSVG();
+    });
+
+    copyBtn.addEventListener('click', () => {
+      svgInput.select();
+      document.execCommand('copy');
+      statusText.textContent = '已复制到剪贴板';
+      setTimeout(() => {
+        statusText.textContent = '就绪';
+      }, 2000);
+    });
+
+    // 快捷键支持
+    svgInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        renderSVG();
+      }
+    });
+
+    // 加载示例
+    const exampleSVG = `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4f7f9e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2a5a8a;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="80" fill="url(#grad1)"/>
+  <text x="100" y="110" text-anchor="middle" font-size="20" fill="white" font-weight="bold">SVG</text>
+</svg>`;
+
+    svgInput.value = exampleSVG;
+    renderSVG();
+  </script>
+</body>
+</html>
