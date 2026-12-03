@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>V8 v15</title>
+<style>body{font-family:monospace;background:#0a0f14;color:#c0d8f0;padding:12px;margin:0;font-size:13px}
+pre{white-space:pre-wrap;word-break:break-all;line-height:1.5;margin:0}</style></head><body>
+<h3 style="color:#a0c4e8;font-size:15px">V8 v15（hole 塞进 double 数组看会不会变数字）</h3>
+<pre id="out"></pre>
+<script>
+window.P = function(s){ try{ document.getElementById('out').textContent += s + "\n"; }catch(e){} };
+window.R = {};
+window.P('v15 START');
+try {
+  window.R.hole = (function(){
+    var sk = function(a,k,v){ a[k]=v; };
+    for (var i=0;i<10;i++) sk(arguments,'foo',1);
+    sk([],0,1);
+    sk(arguments,arguments.length,1);
+    return arguments[arguments.length+1];
+  })();
+} catch(e) { window.P('LEAK ERR ' + e.message); }
+window.P('hole ok=' + (window.R.hole !== undefined));
+
+function d(v){ try{ if (typeof v === 'number') return 'num:'+v; return typeof v+':'+String(v); }catch(e){ return 'err'; } }
+function T(n, f){ try{ window.P(n+' = '+f(window.R.hole)); }catch(e){ window.P(n+' ERR '+e.message); } }
+
+T('1 fill double', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return 'a0='+d(a[0])+' a1='+d(a[1]); });
+T('2 defineProperty', function(h){ var a=[1.1,2.2,3.3,4.4]; Object.defineProperty(a,'0',{value:h}); return 'a0='+d(a[0])+' a1='+d(a[1]); });
+T('3 unshift', function(h){ var a=[1.1,2.2,3.3,4.4]; a.unshift(h); return 'a0='+d(a[0])+' a1='+d(a[1]); });
+T('4 splice', function(h){ var a=[1.1,2.2,3.3,4.4]; a.splice(1,1,h); return 'a1='+d(a[1])+' a2='+d(a[2]); });
+T('5 push', function(h){ var a=[1.1,2.2]; a.push(h); return 'a2='+d(a[2]); });
+T('6 new Array(4) holes', function(h){ var a=new Array(4); var b=a.slice(); return 'b0='+d(b[0])+' len='+b.length; });
+T('7 length=2 then fill', function(h){ var a=[1.1]; a.length=2; a.fill(h); return 'a0='+d(a[0])+' a1='+d(a[1]); });
+T('8 arguments-like', function(h){ var a=[1.1,2.2]; a[2]=h; return 'len='+a.length+' a2='+d(a[2]); });
+T('9 hole in double reads as', function(h){ var a=[1.1,2.2,3.3,4.4]; a[0]=h; var x=a[0]; return 'typeof='+typeof x+' len='+a.length; });
+T('10 double array + fill(h) Math', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); var s=0; for(var i=0;i<a.length;i++) s+=a[i]; return 'sum='+s; });
+window.P('v15 DONE');
+</script></body></html>
