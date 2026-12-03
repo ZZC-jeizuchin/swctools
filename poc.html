@@ -43,19 +43,23 @@ function itof(i){b64[0]=i;return f64[0];}
 safe(()=>{f64[0]=1.1;return '0x'+b64[0].toString(16);},'ftoi(1.1)');
 safe(()=>{b64[0]=0x3ff199999999999an;return f64[0];},'itof(1.1)');
 
-// ---------- T1: CVE-2023-3079 / 4762 家族 —— hole 泄露 ----------
+// ---------- hole 只泄露一次（放在最前，IC 状态最干净） ----------
 function set_keyed_prop(a,k,v){a[k]=v;}
-function leak_hole(){
+function leak_hole_once(){
   for(let i=0;i<10;i++) set_keyed_prop(arguments,'foo',1);
   set_keyed_prop([],0,1);
   set_keyed_prop(arguments,arguments.length,1);
   return arguments[arguments.length+1];
 }
+var HOLE;
+try { HOLE = leak_hole_once(); } catch(e) { HOLE = undefined; }
+
+// ---------- T1: 检查 hole ----------
 safe(()=>{
-  const h=leak_hole();
-  const t=typeof h;
-  let n; try{n=Number(h);}catch(e){n='throw';}
-  return `typeof=${t} Number=${n} isUndefined=${h===undefined}`;
+  const h=HOLE;
+  const t=typeof h; let n; try{n=Number(h);}catch(e){n='throw';}
+  const zeroish = (h===undefined) ? 'IS_UNDEFINED' : 'HOLE_OBJECT';
+  return `typeof=${t} Number=${n} h===undefined=${h===undefined} => ${zeroish}`;
 },'T1 hole 泄露(3079/4762 家族)');
 
 // ---------- T2: Wasm 可用性（后续 shellcode 载体） ----------
@@ -68,8 +72,7 @@ safe(()=>{
 
 
 // ---------- T5: hole 当索引用（决定能不能自建 primitive） ----------
-let HOLE = null;
-try { HOLE = leak_hole(); } catch(e) { log('T5 前置失败: '+e.message); }
+// HOLE 已在脚本开头泄露，这里直接使用
 
 function fmt(v){
   try{
@@ -80,7 +83,7 @@ function fmt(v){
 }
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const parts = [];
   const conv = { 'Number(h)':Number(HOLE), 'h+0':HOLE+0, 'h|0':HOLE|0, '+h':+HOLE,
                  'h>>>0':HOLE>>>0, 'String(h)':String(HOLE), 'h==0':(HOLE==0),
@@ -90,7 +93,7 @@ safe(()=>{
 },'T5.1 hole 的数值转换');
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const a=[1.1,2.2,3.3,4.4];
   let r,err='';
   try{ r=a[HOLE]; }catch(e){ err=e.message; }
@@ -98,7 +101,7 @@ safe(()=>{
 },'T5.2 用 hole 读数组 a[h]');
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const a=[1.1,2.2,3.3,4.4];
   let err='';
   try{ a[HOLE]=1.337; }catch(e){ err=e.message; }
@@ -106,7 +109,7 @@ safe(()=>{
 },'T5.3 用 hole 写数组 a[h]=1.337');
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const a=[1.1,2.2,3.3,4.4];
   let err='';
   try{ a.length = HOLE; }catch(e){ err=e.message; }
@@ -114,7 +117,7 @@ safe(()=>{
 },'T5.4 用 hole 设长度 a.length=h');
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const a=[1.1,2.2,3.3,4.4];
   let err='';
   try{ a.fill(HOLE); }catch(e){ err=e.message; }
@@ -122,7 +125,7 @@ safe(()=>{
 },'T5.5 fill(hole)');
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const o={};
   let err='';
   try{ o[HOLE]=1; }catch(e){ err=e.message; }
@@ -131,7 +134,7 @@ safe(()=>{
 },'T5.6 用 hole 当对象键 o[h]=1');
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const a=[1.1,2.2,3.3,4.4];
   let r,err='';
   try{ r=a.at(HOLE); }catch(e){ err=e.message; }
@@ -139,7 +142,7 @@ safe(()=>{
 },'T5.7 a.at(hole)');
 
 safe(()=>{
-  if (HOLE===null) return 'no hole';
+  if (HOLE===undefined) return 'NO_HOLE(leak failed)';
   const a=[1.1,2.2,3.3,4.4];
   let r,err='';
   try{ r=a.indexOf(HOLE); }catch(e){ err=e.message; }
