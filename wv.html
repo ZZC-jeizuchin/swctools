@@ -52,16 +52,21 @@ function probe(){
     L("bridge:"+n, has?"存在":"无", has?'v':'warn'); }
   data.bridges=b;
 
-  // 简单 WAF/外网连通测试（能到达我们收集端说明出网正常）
-  const url="https://w1.swctools.dpdns.org:21125/wv";
-  data.href=location.href;
-  L("报告目标", url);
-  fetch(url,{method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify(data)})
-   .then(r=>r.text()).then(t=>{ L("回传", "OK: "+t); })
-   .catch(e=>{ L("回传失败", String(e), 'bad'); });
+  // 纯静态：不向任何外部端点发送数据
+  L("模式", "纯前端展示（无外发）", 'warn');
+
+  // 供复制
+  window.__report = JSON.stringify(data, null, 1);
+  const btn=document.createElement('button');
+  btn.textContent="复制结果";
+  btn.style.cssText="margin:8px 0;padding:8px 14px;background:#1e3a5a;color:#c0d8f0;border:1px solid #2a6a9e;border-radius:6px;font-family:monospace";
+  btn.onclick=async()=>{
+    try{ await navigator.clipboard.writeText(window.__report); btn.textContent="已复制"; }
+    catch(e){ const ta=document.createElement('textarea'); ta.value=window.__report; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); btn.textContent="已复制(旧式)"; }
+  };
+  document.body.appendChild(btn);
 }
-probe();
+
 </script>
 </body>
 </html>
