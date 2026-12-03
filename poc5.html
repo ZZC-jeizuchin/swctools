@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>V8 Probe Battery v5</title>
+<style>
+body{font-family:monospace;background:#0a0f14;color:#c0d8f0;padding:12px;margin:0;font-size:13px}
+h3{color:#a0c4e8;font-size:15px;margin:8px 0}
+pre{white-space:pre-wrap;word-break:break-all;line-height:1.5;margin:0}
+.ok{color:#9ef07f}.bad{color:#ff7c6e}.warn{color:#ffd37f}.dim{color:#6b8aa8}
+button{margin:6px 6px 6px 0;padding:8px 12px;background:#1e3a5a;color:#c0d8f0;
+border:1px solid #2a6a9e;border-radius:6px;font-family:monospace}
+</style></head><body>
+<h3>V8 Probe Battery v5（无严格模式 + 顶层泄露）</h3>
+<pre id="log"></pre>
+<script>
+var logEl=document.getElementById('log');
+var R=[];
+function log(m,c){logEl.innerHTML+='<span class="'+(c||'dim')+'">'+m+'</span>\n';logEl.scrollTop=logEl.scrollHeight;}
+function rec(name,status,detail){R.push({name:name,status:status,detail:detail||''});
+  log('['+status+'] '+name+' — '+(detail||''),status==='PASS'?'ok':(status==='FAIL'?'bad':'warn'));}
+function safe(fn,name){try{var r=fn();rec(name,'PASS',r===undefined?'':String(r));}catch(e){rec(name,'FAIL',(e&&e.message)||String(e));}}
+function fmt(v){try{if(typeof v==='number')return String(v)+(Number.isNaN(v)?' (NaN)':'');
+  if(v===null)return 'null';if(typeof v==='object')return '[object]';
+  return typeof v+':'+String(v);}catch(e){return 'fmt-err';}}
+
+log('== 版本 v5 ==');
+var ua=navigator.userAgent||'';
+log('UA: '+ua);
+var m=ua.match(/Chrome\/([\d.]+)/); log('Chrome: '+(m?m[1]:'?'));
+var feats={BigInt:typeof BigInt==='function',Wasm:typeof WebAssembly==='object',
+  SAB:typeof SharedArrayBuffer==='function',Atomics:typeof Atomics==='object',
+  OffscreenCanvas:typeof OffscreenCanvas==='function'};
+log('特性: '+JSON.stringify(feats));
+var bridges={};
+['_eclass','easiClassProxy','easiClassAudio','callJs','callNativeResult'].forEach(function(b){
+  try{bridges[b]=typeof window[b]!=='undefined';}catch(e){bridges[b]=false;}});
+log('桥: '+JSON.stringify(bridges));
+
+var ab=new ArrayBuffer(8), f64=new Float64Array(ab), b64=new BigInt64Array(ab);
+function ftoi(f){f64[0]=f;return b64[0];}
+function itof(i){b64[0]=i;return f64[0];}
+safe(function(){f64[0]=1.1;return '0x'+b64[0].toString(16);},'ftoi(1.1)');
+
+// ---- hole：只泄露一次 ----
+function set_keyed_prop(a,k,v){a[k]=v;}
+function leak_hole_once(){
+  for(var i=0;i<10;i++) set_keyed_prop(arguments,'foo',1);
+  set_keyed_prop([],0,1);
+  set_keyed_prop(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+window.HOLE_IS_SET=false;
+try{
+  window.HOLE = leak_hole_once();
+  window.HOLE_IS_SET = true;
+}catch(e){ window.HOLE = undefined; window.HOLE_IS_SET = false; window.HOLE_ERR = (e&&e.message)||String(e); }
+
+safe(function(){
+  if(!window.HOLE_IS_SET) return 'leak threw: '+(window.HOLE_ERR||'?');
+  var h=window.HOLE;
+  return 'typeof='+typeof h+' Number='+Number(h)+' h===undefined='+(h===undefined)+' => '+((h===undefined)?'IS_UNDEFINED':'HOLE_OBJECT');
+},'T1 hole 泄露');
+
+safe(function(){
+  var bytes=new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,7,7,1,3,114,117,110,0,0,10,6,1,4,0,65,42,11]);
+  var inst=new WebAssembly.Instance(new WebAssembly.Module(bytes),{});
+  return 'run()='+inst.exports.run();
+},'Wasm 编译执行');
+
+function H(){ return window.HOLE; }
+function noHole(){ return !window.HOLE_IS_SET || window.HOLE===undefined; }
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var h=H(); return ['Number='+fmt(Number(h)),'h+0='+fmt(h+0),'h|0='+fmt(h|0),'+h='+fmt(+h),
+    'h>>>0='+fmt(h>>>0),'String='+String(h),'h==0='+fmt(h==0),'h===0='+fmt(h===0),
+    'h===undefined='+fmt(h===undefined),'typeof='+typeof h].join(' ');
+},'T5.1 hole 数值转换');
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var a=[1.1,2.2,3.3,4.4]; var r,e='';
+  try{ r=a[H()]; }catch(x){ e=x.message; }
+  return 'a[h]='+(e?('throw:'+e):fmt(r))+' len='+a.length+' ['+a.map(fmt).join(',')+']';
+},'T5.2 a[h] 读');
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var a=[1.1,2.2,3.3,4.4]; var e='';
+  try{ a[H()]=1.337; }catch(x){ e=x.message; }
+  return 'write'+(e?(' throw:'+e):' ok')+' len='+a.length+' ['+a.map(fmt).join(',')+']';
+},'T5.3 a[h]=1.337 写');
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var a=[1.1,2.2,3.3,4.4]; var e='';
+  try{ a.length=H(); }catch(x){ e=x.message; }
+  return 'len='+a.length+(e?(' throw:'+e):'');
+},'T5.4 a.length=h');
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var a=[1.1,2.2,3.3,4.4]; var e='';
+  try{ a.fill(H()); }catch(x){ e=x.message; }
+  return 'fill'+(e?(' throw:'+e):' ok')+' ['+a.map(fmt).join(',')+'] len='+a.length;
+},'T5.5 fill(h)');
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var o={}; var e='';
+  try{ o[H()]=1; }catch(x){ e=x.message; }
+  var keys=[]; try{ keys=Object.keys(o); }catch(x){}
+  return 'keys='+JSON.stringify(keys)+(e?(' throw:'+e):'');
+},'T5.6 o[h]=1');
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var a=[1.1,2.2,3.3,4.4]; var r,e='';
+  try{ r=a.at(H()); }catch(x){ e=x.message; }
+  return 'a.at(h)='+(e?('throw:'+e):fmt(r));
+},'T5.7 a.at(h)');
+
+safe(function(){ if(noHole())return 'NO_VALID_HOLE';
+  var a=[1.1,2.2,3.3,4.4]; var r,e='';
+  try{ r=a.indexOf(H()); }catch(x){ e=x.message; }
+  return 'indexOf='+(e?('throw:'+e):String(r));
+},'T5.8 a.indexOf(h)');
+
+// 危险探针
+function risky(){
+  log('== 危险探针 ==');
+  safe(function(){
+    var o1={a:1}, o2={a:2,b:3}, o3={a:4,b:5,c:6};
+    function trigger(cb){ for(var k in o2){ cb(); } }
+    for(var i=0;i<20000;i++) trigger(function(){});
+    var t0=performance.now();
+    for(var j=0;j<200;j++){ trigger(function(){ o3.c=1.1; for(var k in o1){} }); }
+    return '200 轮无异常 '+(performance.now()-t0).toFixed(0)+'ms';
+  },'T3 4427 风格探针');
+  safe(function(){
+    function B(){}
+    var arr=[]; for(var i=0;i<1000;i++) arr.push(new B());
+    var n=0; for(var j=0;j<20000;j++){ var x=arr[j%1000]; if(typeof x!=='object') n++; }
+    return '异常计数='+n;
+  },'T4 3420 风格探针');
+  var pre=document.createElement('pre');
+  pre.textContent=R.map(function(r){return r.status+'\t'+r.name+'\t'+r.detail;}).join('\n');
+  document.body.appendChild(pre);
+}
+
+var b1=document.createElement('button'); b1.textContent='跑危险探针'; b1.onclick=risky;
+document.body.appendChild(b1);
+var b2=document.createElement('button'); b2.textContent='复制全部结果';
+b2.onclick=function(){
+  var txt=logEl.innerText+'\n\n'+R.map(function(r){return r.status+'\t'+r.name+'\t'+r.detail;}).join('\n');
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){b2.textContent='已复制';},function(){fallback();});
+  } else fallback();
+  function fallback(){var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');b2.textContent='已复制(旧式)';}
+};
+document.body.appendChild(b2);
+</script></body></html>
