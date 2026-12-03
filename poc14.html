@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>V8 v14</title>
+<style>body{font-family:monospace;background:#0a0f14;color:#c0d8f0;padding:12px;margin:0;font-size:13px}
+pre{white-space:pre-wrap;word-break:break-all;line-height:1.5;margin:0}</style></head><body>
+<h3 style="color:#a0c4e8;font-size:15px">V8 Probe v14（顶层不用 var，全部 window 属性）</h3>
+<pre id="out"></pre>
+<script>
+window.P = function(s){ try{ document.getElementById('out').textContent += s + "\n"; }catch(e){} };
+window.R = {};
+
+window.P('v14 START');
+
+try {
+  window.R.hole = (function(){
+    var sk = function(a,k,v){ a[k]=v; };
+    for (var i=0;i<10;i++) sk(arguments,'foo',1);
+    sk([],0,1);
+    sk(arguments,arguments.length,1);
+    return arguments[arguments.length+1];
+  })();
+} catch(e) { window.P('LEAK ERR ' + e.message); }
+
+window.P('hole ok=' + (window.R.hole !== undefined));
+
+function T(name, fn){ try { window.P(name + ' = ' + fn(window.R.hole)); } catch(e){ window.P(name + ' ERR ' + e.message); } }
+
+T('h String', function(h){ return String(h); });
+T('h Number', function(h){ return Number(h); });
+T('fill(h) join', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return 'len='+a.length+' join=['+a.join('|')+']'; });
+T('fill(h) includes(1.1)', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return a.includes(1.1); });
+T('fill(h) indexOf(h)', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return a.indexOf(h); });
+T('set a[0]=h join', function(h){ var a=[1.1,2.2,3.3,4.4]; a[0]=h; return 'len='+a.length+' join=['+a.join('|')+']'; });
+T('set a[0]=h slice/concat', function(h){ var a=[1.1,2.2,3.3,4.4]; a[0]=h; return 'slice=['+a.slice().join('|')+'] concat=['+a.concat().join('|')+']'; });
+T('delete a[0]', function(h){ var a=[1.1,2.2,3.3,4.4]; delete a[0]; return 'a0='+String(a[0])+' len='+a.length+' join=['+a.join('|')+']'; });
+T('keys(fill h)', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return Object.keys(a).join(','); });
+T('fill(h) sort', function(h){ var a=[3.3,1.1,2.2,4.4]; a.fill(h); return a.sort().join('|'); });
+T('fill(h) reverse', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return a.reverse().join('|')+' len='+a.length; });
+T('Array.from(fill h)', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return JSON.stringify(Array.from(a)); });
+T('JSON(fill h)', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return JSON.stringify(a); });
+T('String(fill h)', function(h){ var a=[1.1,2.2,3.3,4.4]; a.fill(h); return String(a); });
+
+window.P('v14 DONE');
+</script></body></html>
