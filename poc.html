@@ -66,6 +66,86 @@ safe(()=>{
   return 'run()='+inst.exports.run();
 },'Wasm 编译执行');
 
+
+// ---------- T5: hole 当索引用（决定能不能自建 primitive） ----------
+let HOLE = null;
+try { HOLE = leak_hole(); } catch(e) { log('T5 前置失败: '+e.message); }
+
+function fmt(v){
+  try{
+    if (typeof v === 'number') return String(v) + (Number.isNaN(v)?' (NaN)':'');
+    if (typeof v === 'object' && v !== null) return '[object]';
+    return typeof v + ':' + String(v);
+  }catch(e){ return 'fmt-err'; }
+}
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const parts = [];
+  const conv = { 'Number(h)':Number(HOLE), 'h+0':HOLE+0, 'h|0':HOLE|0, '+h':+HOLE,
+                 'h>>>0':HOLE>>>0, 'String(h)':String(HOLE), 'h==0':(HOLE==0),
+                 'h===0':(HOLE===0), 'h===undefined':(HOLE===undefined) };
+  for(const k in conv) parts.push(k+'='+fmt(conv[k]));
+  return parts.join(' ');
+},'T5.1 hole 的数值转换');
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const a=[1.1,2.2,3.3,4.4];
+  let r,err='';
+  try{ r=a[HOLE]; }catch(e){ err=e.message; }
+  return 'a[h]='+(err?('throw:'+err):fmt(r))+' len='+a.length;
+},'T5.2 用 hole 读数组 a[h]');
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const a=[1.1,2.2,3.3,4.4];
+  let err='';
+  try{ a[HOLE]=1.337; }catch(e){ err=e.message; }
+  return 'write'+(err?(' throw:'+err):' ok')+' -> ['+a.join(',')+'] len='+a.length;
+},'T5.3 用 hole 写数组 a[h]=1.337');
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const a=[1.1,2.2,3.3,4.4];
+  let err='';
+  try{ a.length = HOLE; }catch(e){ err=e.message; }
+  return 'len='+a.length+(err?(' throw:'+err):'');
+},'T5.4 用 hole 设长度 a.length=h');
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const a=[1.1,2.2,3.3,4.4];
+  let err='';
+  try{ a.fill(HOLE); }catch(e){ err=e.message; }
+  return 'fill'+(err?(' throw:'+err):' ok')+' ['+a.map(fmt).join(',')+']';
+},'T5.5 fill(hole)');
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const o={};
+  let err='';
+  try{ o[HOLE]=1; }catch(e){ err=e.message; }
+  let keys=[]; try{ keys=Object.keys(o); }catch(e){}
+  return 'keys='+JSON.stringify(keys)+(err?(' throw:'+err):'');
+},'T5.6 用 hole 当对象键 o[h]=1');
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const a=[1.1,2.2,3.3,4.4];
+  let r,err='';
+  try{ r=a.at(HOLE); }catch(e){ err=e.message; }
+  return 'a.at(h)='+(err?('throw:'+err):fmt(r));
+},'T5.7 a.at(hole)');
+
+safe(()=>{
+  if (HOLE===null) return 'no hole';
+  const a=[1.1,2.2,3.3,4.4];
+  let r,err='';
+  try{ r=a.indexOf(HOLE); }catch(e){ err=e.message; }
+  return 'indexOf='+(err?('throw:'+err):String(r));
+},'T5.8 a.indexOf(hole)');
+
 // ---------- 危险探针（点按钮再跑，可能崩渲染进程） ----------
 function risky(){
   log('== 危险探针开始（可能崩溃页面）==');
