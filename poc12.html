@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>V8 v12</title>
+<style>body{font-family:monospace;background:#0a0f14;color:#c0d8f0;padding:12px;margin:0;font-size:13px}
+pre{white-space:pre-wrap;word-break:break-all;line-height:1.5;margin:0}</style></head><body>
+<h3 style="color:#a0c4e8;font-size:15px">V8 Probe v12（全部 window 属性，不用局部变量）</h3>
+<pre id="out"></pre>
+<script>
+window.P = function(s){
+  try { document.getElementById('out').textContent += s + "\n"; } catch(e) {}
+};
+
+window.P('STEP0 started');
+window.P('UA ' + navigator.userAgent);
+window.P('typeof window.__R = ' + (typeof window.__R));
+
+window.__R = { hole: undefined, ok: false };
+
+window.P('STEP3 calling leak');
+try {
+  window.__R.hole = (function(){
+    var sk = function(a,k,v){ a[k]=v; };
+    for (var i=0;i<10;i++) sk(arguments,'foo',1);
+    sk([],0,1);
+    sk(arguments,arguments.length,1);
+    return arguments[arguments.length+1];
+  })();
+  window.__R.ok = (window.__R.hole !== undefined);
+  window.P('STEP4 leak done isUndef=' + (window.__R.hole === undefined) + ' ok=' + window.__R.ok);
+} catch(e) {
+  window.P('STEP4 ERR ' + e.message);
+}
+
+window.P('STEP4b prop exists = ' + ('hole' in window.__R));
+try { window.P('STEP4c typeof prop = ' + (typeof window.__R.hole)); } catch(e){ window.P('STEP4c ERR '+e.message); }
+
+if (window.__R.hole !== undefined) {
+  window.P('STEP5 hole obtained');
+  try { window.__R.a=[1.1,2.2,3.3,4.4]; window.P('T5.2 a[h]=' + String(window.__R.a[window.__R.hole]) + ' len=' + window.__R.a.length); }
+  catch(e){ window.P('T5.2 ERR ' + e.message); }
+  try { window.__R.b=[1.1,2.2,3.3,4.4]; window.__R.b[window.__R.hole]=1.337; window.P('T5.3 write len=' + window.__R.b.length + ' arr=' + window.__R.b.join(',')); }
+  catch(e){ window.P('T5.3 ERR ' + e.message); }
+  try { window.__R.c=[1.1,2.2,3.3,4.4]; window.__R.c.length = window.__R.hole; window.P('T5.4 len=' + window.__R.c.length); }
+  catch(e){ window.P('T5.4 THROW ' + e.message); }
+  try { window.__R.d=[1.1,2.2,3.3,4.4]; window.__R.d.fill(window.__R.hole); window.P('T5.5 filled=' + window.__R.d.join(',')); }
+  catch(e){ window.P('T5.5 ERR ' + e.message); }
+  try { window.__R.o={}; window.__R.o[window.__R.hole]=1; window.P('T5.6 keys=' + JSON.stringify(Object.keys(window.__R.o))); }
+  catch(e){ window.P('T5.6 ERR ' + e.message); }
+  try { window.__R.e=[1.1,2.2,3.3,4.4]; window.P('T5.7 at=' + String(window.__R.e.at(window.__R.hole))); }
+  catch(e){ window.P('T5.7 ERR ' + e.message); }
+  try { window.P('T5.8 |0=' + (window.__R.hole|0) + ' Number=' + Number(window.__R.hole) + ' String=' + String(window.__R.hole)); }
+  catch(e){ window.P('T5.8 ERR ' + e.message); }
+} else {
+  window.P('STEP5 no hole');
+}
+window.P('STEP9 done');
+</script></body></html>
