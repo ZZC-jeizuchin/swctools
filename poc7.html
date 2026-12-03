@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>V8 Probe Battery v7</title>
+<style>
+body{font-family:monospace;background:#0a0f14;color:#c0d8f0;padding:12px;margin:0;font-size:13px}
+h3{color:#a0c4e8;font-size:15px;margin:8px 0}
+pre{white-space:pre-wrap;word-break:break-all;line-height:1.5;margin:0}
+.ok{color:#9ef07f}.bad{color:#ff7c6e}.warn{color:#ffd37f}.dim{color:#6b8aa8}
+button{margin:6px 6px 6px 0;padding:8px 12px;background:#1e3a5a;color:#c0d8f0;
+border:1px solid #2a6a9e;border-radius:6px;font-family:monospace}
+</style></head><body>
+<h3>V8 Probe Battery v7（10 个独立函数重放泄露）</h3>
+<pre id="log"></pre>
+<script>
+var logEl=document.getElementById('log'), R=[];
+function log(m,c){try{logEl.innerHTML+='<span class="'+(c||'dim')+'">'+String(m)+'</span>\n';logEl.scrollTop=logEl.scrollHeight;}catch(e){}}
+function rec(n,s,d){R.push({n:n,s:s,d:d||''});log('['+s+'] '+n+' — '+(d||''),s==='PASS'?'ok':'bad');}
+function fmt(v){try{if(typeof v==='number')return String(v)+(Number.isNaN(v)?' (NaN)':'');
+ if(v===null)return 'null';if(typeof v==='object')return '[object]';return typeof v+':'+String(v);}catch(e){return 'err';}}
+window.onerror=function(msg,src,l,c,err){log('!! ERROR: '+msg+' @'+(src||'')+':'+l,'bad');return false;};
+
+log('== 版本 v7 ==');
+log('UA: '+navigator.userAgent);
+var feats={BigInt:typeof BigInt==='function',Wasm:typeof WebAssembly==='object',
+  SAB:typeof SharedArrayBuffer==='function',OffscreenCanvas:typeof OffscreenCanvas==='function'};
+log('特性: '+JSON.stringify(feats));
+var br={};['_eclass','easiClassProxy'].forEach(function(b){try{br[b]=typeof window[b]!=='undefined';}catch(e){br[b]=false;}});
+log('桥: '+JSON.stringify(br));
+
+function L0(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L1(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L2(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L3(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L4(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L5(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L6(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L7(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L8(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+
+function L9(){
+  function sk(a,k,v){a[k]=v;}
+  for(var i=0;i<10;i++) sk(arguments,'foo',1);
+  sk([],0,1);
+  sk(arguments,arguments.length,1);
+  return arguments[arguments.length+1];
+}
+try{
+  var fns=[L0,L1,L2,L3,L4,L5,L6,L7,L8,L9];
+  var HOLE=undefined, tries=0, trace=[];
+  for(var i=0;i<fns.length;i++){
+    tries++;
+    var h;
+    try{ h=fns[i](); }catch(e){ trace.push('t'+i+':throw'); continue; }
+    if(h!==undefined){ HOLE=h; trace.push('t'+i+':OBJECT!'); break; }
+    trace.push('t'+i+':undefined');
+  }
+  window.HOLE=HOLE;
+  rec('T1 泄露重放','PASS','tries='+tries+' '+trace.join(' ')+' => '+(HOLE!==undefined?'HOLE_OBJECT':'NO_HOLE'));
+
+  if(HOLE!==undefined){
+    (function(){
+      var h=HOLE;
+      rec('T5.1 数值转换','PASS',['Number='+fmt(Number(h)),'h|0='+fmt(h|0),'String='+String(h),
+        'h===0='+fmt(h===0),'h===undefined='+fmt(h===undefined),'typeof='+typeof h].join(' '));
+      var a=[1.1,2.2,3.3,4.4];
+      try{ rec('T5.2 a[h] 读','PASS','a[h]='+fmt(a[h])+' len='+a.length+' ['+a.map(fmt).join(',')+']'); }catch(e){rec('T5.2','FAIL',e.message);}
+      var b=[1.1,2.2,3.3,4.4];
+      try{ b[h]=1.337; rec('T5.3 a[h]=1.337 写','PASS','len='+b.length+' ['+b.map(fmt).join(',')+']'); }catch(e){rec('T5.3','FAIL',e.message);}
+      var c=[1.1,2.2,3.3,4.4];
+      try{ c.length=h; rec('T5.4 a.length=h','PASS','len='+c.length); }catch(e){rec('T5.4 a.length=h','PASS','throw:'+e.message);}
+      var d=[1.1,2.2,3.3,4.4];
+      try{ d.fill(h); rec('T5.5 fill(h)','PASS','['+d.map(fmt).join(',')+'] len='+d.length); }catch(e){rec('T5.5','FAIL',e.message);}
+      var o={};
+      try{ o[h]=1; rec('T5.6 o[h]=1','PASS','keys='+JSON.stringify(Object.keys(o))); }catch(e){rec('T5.6','FAIL',e.message);}
+      try{ rec('T5.7 a.at(h)','PASS','at='+fmt(a.at(h))); }catch(e){rec('T5.7','FAIL',e.message);}
+      try{ rec('T5.8 a.indexOf(h)','PASS','idx='+a.indexOf(h)); }catch(e){rec('T5.8','FAIL',e.message);}
+    })();
+  } else { log('没有拿到 hole，T5 跳过。'); }
+}catch(e){ log('!! 主流程异常: '+e.message,'bad'); }
+
+var b1=document.createElement('button'); b1.textContent='复制全部结果';
+b1.onclick=function(){
+  var txt=logEl.innerText+'\n\n'+R.map(function(r){return r.s+'\t'+r.n+'\t'+r.d;}).join('\n');
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){b1.textContent='已复制';},function(){fb();});}else fb();
+  function fb(){var ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');b1.textContent='已复制(旧式)';}
+};
+document.body.appendChild(b1);
+</script></body></html>
